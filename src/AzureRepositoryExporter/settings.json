@@ -1,0 +1,6 @@
+{
+    "AzureDevOpsPAT": "<add token to localSettings.json>",
+    "AzureDevOpsOrganization": "<add organization name>",
+    "AzureDevOpsProject": "<add project name>",
+    "CacheFolder": "<add cache path>"
+}
