@@ -3,13 +3,13 @@ using AzureRepositoryExporter.Services.Azure.Models;
 public class ExporterProjectFile
 {
     public AzureRepositoryFile AzureRepositoryFile { get; init; }
-    public string? LocalFilePath { get; set; }
+    public string LocalFileName { get; init; }
     public ExporterProjectFileData? ExportedData { get; set; }
 
-    public ExporterProjectFile(AzureRepositoryFile azureRepositoryFile)
+    public ExporterProjectFile(AzureRepositoryFile azureRepositoryFile, string localFileName)
     {
         AzureRepositoryFile = azureRepositoryFile;
-        LocalFilePath = null;
+        LocalFileName = localFileName;
         ExportedData = null;
     }
 }

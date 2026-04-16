@@ -16,6 +16,9 @@ services.AddLogging(builder =>
 {
     builder.AddConsole();
     builder.SetMinimumLevel(LogLevel.Information);
+
+    // Filter out HttpClient logs
+    builder.AddFilter("System.Net.Http.HttpClient", LogLevel.Warning);
 });
 
 // Add HttpClient factory support

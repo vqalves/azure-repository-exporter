@@ -103,11 +103,13 @@ public class AzureServices
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
             Convert.ToBase64String(Encoding.ASCII.GetBytes($":{Config.PAT}")));
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        // Request plain text to get raw file content instead of JSON metadata
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/plain"));
 
         var response = await httpClient.SendAsync(request);
         response.EnsureSuccessStatusCode();
 
-        return await response.Content.ReadAsStringAsync();
+        var content = await response.Content.ReadAsStringAsync();
+        return content;
     }
 }

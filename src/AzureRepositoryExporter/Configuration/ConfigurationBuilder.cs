@@ -30,7 +30,7 @@ public class ConfigurationBuilder
         return new AzureConfig(
             organization: GetValue("AzureDevOpsOrganization"),
             project: GetValue("AzureDevOpsProject"),
-            pAT: GetValue("AzureDevOpsPAT")
+            pat: GetValue("AzureDevOpsPAT")
         );
     }
 

@@ -18,6 +18,13 @@ public class ExporterService
         Logger = logger;
     }
 
+    private string GenerateFileName(AzureRepositoryFile file)
+    {
+        var originalNameWithoutExtension = Path.GetFileNameWithoutExtension(file.Name);
+        var guid = Guid.NewGuid().ToString("n");
+        return $"{originalNameWithoutExtension}_{guid}.csproj";
+    }
+
     public async Task ExportAllProjectFiles()
     {
         var databasePath = Path.Combine(ExporterConfig.CacheFolderPath, "repositories.json");
@@ -49,22 +56,35 @@ public class ExporterService
         }
 
         // Process each repository to get project files
-        foreach (var repository in repositories)
+        /*
+        var repositoriesNeedingFetch = repositories.Where(r => r.ProjectFiles == null).ToList();
+        var currentRepoIndex = 0;
+        foreach (var repository in repositoriesNeedingFetch)
         {
-            if (repository.ProjectFiles == null)
-            {
-                Logger.LogInformation("Fetching project files for repository: {RepositoryName}", repository.AzureRepository.Name);
+            currentRepoIndex++;
+            Logger.LogInformation("Fetching project files for repository {CurrentIndex} of {TotalCount}: {RepositoryName}",
+                currentRepoIndex, repositoriesNeedingFetch.Count, repository.AzureRepository.Name);
 
-                repository.ProjectFiles = await AzureServices
-                    .ListProjectFilesAsync(repository.AzureRepository)
-                    .Select(x => new ExporterProjectFile(x))
-                    .ToListAsync();
+            repository.ProjectFiles = await AzureServices
+                .ListProjectFilesAsync(repository.AzureRepository)
+                .Select(x => new ExporterProjectFile(x, GenerateFileName(x)))
+                .ToListAsync();
 
-                await SaveDatabaseAsync(databasePath, repositories);
-            }
+            await SaveDatabaseAsync(databasePath, repositories);
         }
+        */
 
         // Download project files
+        var filesToDownload = repositories
+            .Where(r => r.ProjectFiles != null)
+            .SelectMany(r => r.ProjectFiles!)
+            .Select(pf => Path.Combine(projectFilesFolderPath, pf.LocalFileName))
+            .Where(fullPath => !File.Exists(fullPath))
+            .ToList();
+
+        var totalFilesToDownload = filesToDownload.Count;
+        var currentFileIndex = 0;
+
         foreach (var repository in repositories)
         {
             if (repository.ProjectFiles == null)
@@ -72,36 +92,45 @@ public class ExporterService
 
             foreach (var projectFile in repository.ProjectFiles)
             {
-                if (string.IsNullOrEmpty(projectFile.LocalFilePath))
+                var localFilePath = Path.Combine(projectFilesFolderPath, projectFile.LocalFileName);
+
+                if (!File.Exists(localFilePath))
                 {
-                    Logger.LogInformation("Downloading file: {FileName} from {RepositoryName}",
-                        projectFile.AzureRepositoryFile.Name, repository.AzureRepository.Name);
+                    currentFileIndex++;
+                    Logger.LogInformation("Downloading file {CurrentIndex} of {TotalCount}: {FileName} from {RepositoryName}",
+                        currentFileIndex, totalFilesToDownload, projectFile.AzureRepositoryFile.Name, repository.AzureRepository.Name);
 
                     var fileContent = await AzureServices.DownloadFileContentAsync(projectFile.AzureRepositoryFile);
-
-                    // Generate filename: {originalFileName}_{guid}.csproj
-                    var originalNameWithoutExtension = Path.GetFileNameWithoutExtension(projectFile.AzureRepositoryFile.Name);
-                    var guid = Guid.NewGuid().ToString("n");
-                    var localFileName = $"{originalNameWithoutExtension}_{guid}.csproj";
-                    var localFilePath = Path.Combine(projectFilesFolderPath, localFileName);
-
                     await File.WriteAllTextAsync(localFilePath, fileContent);
-                    projectFile.LocalFilePath = localFilePath;
 
                     Logger.LogInformation("Saved file to: {LocalFilePath}", localFilePath);
-                    await SaveDatabaseAsync(databasePath, repositories);
                 }
             }
         }
+
+        // TODO: Implement method that extract the ExporterProjectFileData based on the filecontent of the file named in ExporterProjectFile.LocalFileName
+        // The FileData are information regarding .NET Version and libraries associated in .csproj files of different eras, non-SDK and SDK
+        // Some examples are available at ./cache/project-files
 
         Logger.LogInformation("Export completed successfully");
     }
 
     private async Task SaveDatabaseAsync(string databasePath, List<ExporterRepository> repositories)
     {
-        var options = new JsonSerializerOptions { WriteIndented = true };
+        var options = new JsonSerializerOptions { WriteIndented = false };
         var json = JsonSerializer.Serialize(repositories, options);
-        await File.WriteAllTextAsync(databasePath, json);
-        Logger.LogInformation("Database saved to {DatabasePath}", databasePath);
+
+        // Write to temporary file in the same directory
+        var tempFilePath = $"{databasePath}.tmp";
+        await File.WriteAllTextAsync(tempFilePath, json);
+
+        // Delete old file if it exists
+        if (File.Exists(databasePath))
+            File.Delete(databasePath);
+
+        // Rename temp file to target name
+        File.Move(tempFilePath, databasePath);
+
+        // Logger.LogInformation("Database saved to {DatabasePath}", databasePath);
     }
 }
