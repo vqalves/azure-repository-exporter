@@ -3,8 +3,12 @@ using System.Xml.Linq;
 
 public class ExporterProjectFileParser
 {
-    public ExporterProjectFileData Parse(string xmlContent)
+    public ExporterProjectFileData? Parse(string xmlContent)
     {
+        // Skip invalid content
+        if(xmlContent.StartsWith("<<<<<<< .merge_file"))
+            return null;
+
         var doc = XDocument.Parse(xmlContent);
         var data = new ExporterProjectFileData
         {

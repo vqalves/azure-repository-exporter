@@ -1,5 +1,6 @@
 ﻿using AzureRepositoryExporter.Services.Azure;
 using AzureRepositoryExporter.Services.Azure.Models;
+using AzureRepositoryExporter.Services.Exporter;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -29,12 +30,14 @@ services.AddSingleton<AzureServices>();
 
 services.AddSingleton(configs.GetExporterConfig());
 services.AddSingleton<ExporterService>();
+services.AddSingleton<ExporterReport>();
 
 // Build the service provider
 var serviceProvider = services.BuildServiceProvider();
 
 // Example usage: Get AzureServices from DI container
 var exporterService = serviceProvider.GetRequiredService<ExporterService>();
+var exporterReport = serviceProvider.GetRequiredService<ExporterReport>();
 
 // Eliminate exported data
 /*
@@ -49,5 +52,8 @@ var exporterService = serviceProvider.GetRequiredService<ExporterService>();
 */
 
 await exporterService.ExportAllProjectFiles();
+
+var repos = await exporterService.LoadRepositoriesAsync();
+exporterReport.GenerateCsv(repos);
 
 Console.WriteLine("Azure Repository Exporter initialized with DI container");

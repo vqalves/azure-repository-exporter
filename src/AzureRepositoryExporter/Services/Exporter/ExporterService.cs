@@ -93,10 +93,18 @@ public class ExporterService
             Logger.LogInformation("Fetching project files for repository {CurrentIndex} of {TotalCount}: {RepositoryName}",
                 currentRepoIndex, repositoriesNeedingFetch.Count, repository.AzureRepository.Name);
 
-            repository.ProjectFiles = await AzureServices
-                .ListProjectFilesAsync(repository.AzureRepository)
-                .Select(x => new ExporterProjectFile(x, GenerateFileName(x)))
-                .ToListAsync();
+            try
+            {
+                repository.ProjectFiles = await AzureServices
+                    .ListProjectFilesAsync(repository.AzureRepository)
+                    .Select(x => new ExporterProjectFile(x, GenerateFileName(x)))
+                    .ToListAsync();
+            }
+            catch(HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                Logger.LogWarning("Skipping {RepositoryName} for HTTP 404", repository.AzureRepository.Name);
+                // Skip
+            }
 
             await SaveDatabaseAsync(databasePath, repositories);
         }
