@@ -35,6 +35,19 @@ var serviceProvider = services.BuildServiceProvider();
 
 // Example usage: Get AzureServices from DI container
 var exporterService = serviceProvider.GetRequiredService<ExporterService>();
+
+// Eliminate exported data
+/*
+{
+    var repos = await exporterService.LoadRepositoriesAsync();
+    foreach(var repo in repos.Where(x => x.ProjectFiles != null))
+        foreach(var file in repo.ProjectFiles!.Where(x => x.ExportedData != null))
+            file.ExportedData = null;
+
+    await exporterService.SaveDatabaseAsync(repos);
+}
+*/
+
 await exporterService.ExportAllProjectFiles();
 
 Console.WriteLine("Azure Repository Exporter initialized with DI container");
